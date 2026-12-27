@@ -1738,5 +1738,65 @@
   });
 </script>
 
+<!-- hidden SFX browser: tap the "Menu" title 5 times -->
+<dialog id="sfxBox">
+  <div class="sfx-head"><strong id="sfxTitle">SFX</strong><button type="button" id="sfxStop">Stop</button><button type="button" id="sfxClose">Tutup</button></div>
+  <div id="sfxList"></div>
+</dialog>
+<style>
+  #sfxBox{width:min(92vw,460px);max-height:80vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink)}
+  #sfxBox::backdrop{background:var(--overlay-bg)}
+  .sfx-head{position:sticky;top:0;display:flex;gap:8px;align-items:center;padding:12px;background:var(--panel);border-bottom:1px solid var(--line)}
+  .sfx-head strong{flex:1}
+  #sfxBox button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+  #sfxList{padding:4px 12px 12px}
+  #sfxList h3{margin:14px 0 6px;font-size:13px;color:var(--dim)}
+  #sfxBox #sfxList button{display:block;width:100%;text-align:left;margin-bottom:6px}
+  #sfxBox #sfxList button.on{border-color:var(--amber);color:var(--amber)}
+</style>
+<script>
+(() => {
+  const box = document.getElementById('sfxBox'), list = document.getElementById('sfxList');
+  const player = new Audio();
+  let taps = 0, last = 0, loaded = false, current;
+  const stop = () => { player.pause(); current?.classList.remove('on'); };
+  player.onended = stop;
+  async function load(){
+    list.textContent = 'Memuat…';
+    try{
+      const res = await fetch('https://api.github.com/repos/mamamialezatosa/jadwal/git/trees/HEAD?recursive=1');
+      if (!res.ok) throw new Error(res.status);
+      const files = (await res.json()).tree.map(f => f.path)
+        .filter(p => /^Assets\/.*\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(p)).sort();
+      list.textContent = '';
+      document.getElementById('sfxTitle').textContent = `SFX (${files.length})`;
+      let folder;
+      for (const path of files){
+        const cut = path.lastIndexOf('/'), dir = path.slice(7, cut);
+        if (dir !== folder){ folder = dir; const h = document.createElement('h3'); h.textContent = dir || 'Assets'; list.append(h); }
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = '▶ ' + path.slice(cut + 1);
+        b.onclick = () => {
+          stop(); current = b; b.classList.add('on');
+          player.src = path.split('/').map(encodeURIComponent).join('/');
+          player.play().catch(stop);
+        };
+        list.append(b);
+      }
+      loaded = true;
+    }catch(e){
+      list.textContent = 'Gagal memuat daftar SFX. Coba lagi nanti.';
+    }
+  }
+  document.getElementById('drawerTitle').addEventListener('click', () => {
+    const now = Date.now();
+    taps = now - last < 600 ? taps + 1 : 1; last = now;
+    if (taps >= 5){ taps = 0; box.showModal(); if (!loaded) load(); }
+  });
+  document.getElementById('sfxStop').onclick = stop;
+  document.getElementById('sfxClose').onclick = () => box.close();
+  box.addEventListener('close', stop);
+})();
+</script>
 </body>
 </html>
