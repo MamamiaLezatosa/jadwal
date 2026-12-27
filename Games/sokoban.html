@@ -90,7 +90,10 @@ dialog input[type=checkbox]{width:26px;height:26px;accent-color:#3b2a4a}
 dialog input[type=range]{flex:1;max-width:180px;accent-color:#3b2a4a}
 dialog li{margin:8px 0;line-height:1.35}
 dialog button{display:block;margin:14px auto 6px}
-dialog select{font:inherit;padding:6px 10px;border:3px solid #3b2a4a;border-radius:10px;background:#fff8e8;color:#3b2a4a}
+#skins{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+dialog #skins button{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;padding:8px;width:100%}
+dialog #skins button[aria-pressed=true]{background:#ffd23f}
+.sw{display:flex}.sw i{width:28px;height:28px}
 </style>
 <style id="skin"></style>
 </head>
@@ -108,7 +111,7 @@ dialog select{font:inherit;padding:6px 10px;border:3px solid #3b2a4a;border-radi
 <label>Sound effects<input type="checkbox" id="osound"></label>
 <label>Footstep sounds<input type="checkbox" id="osteps"></label>
 <label>Volume<input type="range" id="ovol" min="0" max="1" step="0.05"></label>
-<label>Theme<select id="oskin"><option value="">Classic</option></select></label>
+<div>Theme<div id="skins"></div></div>
 <button id="ohow">How to play</button><button data-close>Done</button></dialog>
 <div id="stage"><div id="board"></div><div id="info"></div><div id="win" hidden><span>Solved!</span><button id="winb">Next level</button></div></div>
 <div class="bar">
@@ -399,6 +402,30 @@ function setSkin(id){
 .c.t::before{inset:0;transform:none;border:0;box-shadow:none;background:${u("goal")}}
 .b::after{background:${u("crate")}}.t.b::after{background:${u("crate-done")}}.p::after{background:${u("player")}}`:"";
 }
+function addSkin(id,name,tiles){
+  const btn=document.createElement("button");btn.dataset.skin=id;
+  btn.innerHTML='<span class="sw"><i></i><i></i><i></i><i></i></span><span></span>';
+  btn.lastChild.textContent=name;
+  btn.querySelectorAll("i").forEach((el,k)=>el.style.background=tiles[k]);
+  btn.setAttribute("aria-pressed",(opt.skin||"")==id);
+  btn.onclick=()=>{
+    opt.skin=id;saveOpt();setSkin(id);
+    for(const x of $("skins").children)x.setAttribute("aria-pressed",x==btn);
+  };
+  // images load in any order, so keep the buttons alphabetical after Classic
+  const after=[...$("skins").children].find(x=>x.dataset.skin&&x.dataset.skin.localeCompare(id)>0);
+  $("skins").insertBefore(btn,id&&after||null);
+}
+// read the built-in tiles before any theme is applied
+{
+  const look=(cls,pseudo)=>{
+    const el=document.createElement("div");el.className="c "+cls;document.body.append(el);
+    const v=getComputedStyle(el,pseudo).backgroundImage;el.remove();return v;
+  };
+  const floor=look("f"),over=v=>`${v} center/100% no-repeat,${floor} center/100%`;
+  const mark=`url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 9l7 7-7 7-7-7z" fill="none" stroke="#d9456b" stroke-width="3"/></svg>')}")`;
+  addSkin("","Classic",[look("w")+" center/100%",over(look("b","::after")),over(mark),over(look("p","::after"))]);
+}
 (async()=>{
   let ids=["candy","ice","night"];
   try{ids=JSON.parse(localStorage.sokoSkins)}catch(e){}
@@ -409,13 +436,13 @@ function setSkin(id){
   for(const id of ids){
     const img=new Image();
     img.onload=()=>{
-      $("oskin").add(new Option(id[0].toUpperCase()+id.slice(1),id));
-      if(opt.skin==id){$("oskin").value=id;setSkin(id)}
+      const u=f=>`url("${TEX}${encodeURIComponent(id)}/${f}.svg") center/100% no-repeat`,floor=u("floor");
+      addSkin(id,id[0].toUpperCase()+id.slice(1),[u("wall"),`${u("crate")},${floor}`,`${u("goal")},${floor}`,`${u("player")},${floor}`]);
+      if(opt.skin==id)setSkin(id);
     };
     img.src=TEX+encodeURIComponent(id)+"/wall.svg";
   }
 })();
-$("oskin").onchange=e=>{opt.skin=e.target.value;saveOpt();setSkin(opt.skin)};
 showMenu();
 </script>
 </body>
