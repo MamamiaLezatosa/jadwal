@@ -13,7 +13,8 @@
         { "name": "Tetris", "path": "tetris.html", "icon": "tetris.png" },
         { "name": "Bounce", "path": "bounce.html", "icon": "bounce.jpg" },
         { "name": "Card Games", "path": "card-games.html", "icon": "card-game.jpg" },
-        { "name": "Block Puzzle", "path": "block-puzzle.html", "icon": "block-puzzle.png" }
+        { "name": "Block Puzzle", "path": "block-puzzle.html", "icon": "block-puzzle.png" },
+        { "name": "Sokoban", "path": "sokoban.html", "icon": "sokoban.png" }
       ]
     },
     {
