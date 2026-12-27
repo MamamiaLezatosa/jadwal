@@ -188,6 +188,8 @@ const POPS=["","-1","-2"].map(i=>new Audio(`../Assets/Misc/sfx/soft-pop${i}.mp3`
 const WINS=[1,2,3].map(i=>new Audio(`../Assets/Misc/sfx/marimba-win-${i}.mp3`));
 for(const a of [SFX.slide,...POPS])a.preservesPitch=a.webkitPreservesPitch=false;
 function play(a){a.currentTime=0;a.play().catch(()=>{})}
+const TAP=new Audio("../Assets/Misc/sfx/tap-pop.mp3");
+addEventListener("click",e=>{if(e.target.closest("button:not([data-d]),li"))play(TAP)},true);
 function move(dx,dy){
   if(won)return;
   const d=dy*w+dx,t=p+d;
