@@ -72,7 +72,7 @@ header .dd>button{width:100%;min-width:0}
 }
 #home{align-self:center}
 body.menu{display:flex;flex-direction:column;justify-content:center}
-body.menu>:not(#menu),body:not(.menu)>#menu{display:none!important}
+body.menu>:not(#menu,dialog),body:not(.menu)>#menu{display:none!important}
 #menu{width:min(100%,640px);display:flex;flex-direction:column;align-items:center;gap:16px}
 #menu h1{display:block;font-size:48px}
 #cards{width:100%;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px calc(50% - 120px) 12px;scrollbar-width:none}
@@ -82,17 +82,41 @@ body.menu>:not(#menu),body:not(.menu)>#menu{display:none!important}
 .card b{font-size:22px}
 .nav{display:flex;gap:12px}
 .nav button{min-width:64px}
+dialog{width:min(92vw,380px);max-height:85vh;overflow-y:auto;background:#fff8e8;color:#3b2a4a;border:4px solid #3b2a4a;border-radius:24px;padding:18px}
+dialog::backdrop{background:#3b2a4a99}
+dialog h2{margin:0 0 12px;text-align:center}
+dialog label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0;font-size:18px}
+dialog input[type=checkbox]{width:26px;height:26px;accent-color:#3b2a4a}
+dialog input[type=range]{flex:1;max-width:180px;accent-color:#3b2a4a}
+dialog li{margin:8px 0;line-height:1.35}
+dialog button{display:block;margin:14px auto 6px}
+dialog select{font:inherit;padding:6px 10px;border:3px solid #3b2a4a;border-radius:10px;background:#fff8e8;color:#3b2a4a}
 </style>
+<style id="skin"></style>
 </head>
 <body class="menu">
-<div id="menu"><h1>Sokoban</h1><div id="cards"></div><div class="nav"><button id="prevc" aria-label="Previous set">‹</button><button id="imp">Load file</button><button id="nextc" aria-label="Next set">›</button></div><input id="file" type="file" accept=".txt,.xsb,.sok" hidden></div>
+<div id="menu"><h1>Sokoban</h1><div id="cards"></div><div class="nav"><button id="prevc" aria-label="Previous set">‹</button><button id="imp">Load file</button><button id="nextc" aria-label="Next set">›</button></div><div class="nav"><button id="howb">How to play</button><button id="setb">Settings</button></div><input id="file" type="file" accept=".txt,.xsb,.sok" hidden></div>
 <header><h1>Sokoban</h1><button id="home">‹ Menu</button><div class="dd" id="dd"><button id="ddb" aria-haspopup="listbox" aria-expanded="false"></button><ul id="ddl" role="listbox" aria-label="Level" hidden></ul></div></header>
+<dialog id="how"><h2>How to play</h2><ul>
+<li>Push every crate onto a glowing mark.</li>
+<li>You can only push, never pull, and only one crate at a time.</li>
+<li>A crate stuck in a corner without a mark can't be moved out, so use Undo or Restart.</li>
+<li>Move with the arrow buttons, by swiping the board on smaller levels, or with the arrow keys or WASD. Z or U undoes, R restarts.</li>
+<li>On big levels, drag to look around and pinch to zoom.</li>
+</ul><button data-close>Got it</button></dialog>
+<dialog id="opts"><h2>Settings</h2>
+<label>Sound effects<input type="checkbox" id="osound"></label>
+<label>Footstep sounds<input type="checkbox" id="osteps"></label>
+<label>Volume<input type="range" id="ovol" min="0" max="1" step="0.05"></label>
+<label>Theme<select id="oskin"><option value="">Classic</option></select></label>
+<button id="ohow">How to play</button><button data-close>Done</button></dialog>
 <div id="stage"><div id="board"></div><div id="info"></div><div id="win" hidden><span>Solved!</span><button id="winb">Next level</button></div></div>
 <div class="bar">
 
 <button id="undo">↶ Undo</button>
 <button id="reset">⟳ Restart</button>
 <button id="next">Skip ›</button>
+<button id="gear" aria-label="Settings">⚙</button>
 </div>
 <div id="msg" aria-live="polite">Push every crate onto a glowing mark.</div>
 <div id="pad">
@@ -249,22 +273,50 @@ function load(i){
   n=i;({w,h,grid,boxes,p}=build(LEVELS[n]));hist=[];pushes=0;won=false;
   select(n);$("msg").textContent="Push every crate onto a glowing mark.";
   try{localStorage["sokoLv_"+pack]=n}catch(e){}
-  draw();
+  cell=28;draw();follow(true);
+}
+// levels too large to fit get a fixed window that follows the player, with drag and pinch zoom
+let big=false,cell=28,fit=28,roomW=0,roomH=0;
+function size(px){
+  const b=$("board");b.style.setProperty("--s",px+"px");b.style.gridTemplateColumns=`repeat(${w},${px}px)`;
+  b.style.width=big?Math.min(w*px,roomW)+"px":"";b.style.height=big?Math.min(h*px,roomH)+"px":"";
+  b.style.justifyContent=b.style.alignContent=big?"start":"center";b.style.margin=big?"0 auto":"";
+}
+function follow(centre){
+  if(!big)return;
+  const b=$("board"),px=(p%w+.5)*cell,py=(Math.floor(p/w)+.5)*cell;
+  const m=Math.min(3*cell,b.clientWidth/3,b.clientHeight/3);
+  if(centre||px<b.scrollLeft+m||px>b.scrollLeft+b.clientWidth-m)b.scrollLeft=px-b.clientWidth/2;
+  if(centre||py<b.scrollTop+m||py>b.scrollTop+b.clientHeight-m)b.scrollTop=py-b.clientHeight/2;
 }
 function draw(){
   if(!grid)return;
   const wide=matchMedia("(min-width:900px) and (pointer:fine)").matches,touch=matchMedia("(pointer:coarse)").matches;
-  const s=Math.max(16,Math.floor(wide?Math.min(120,(innerWidth-340)/w,(innerHeight-90)/h):Math.min(80,(innerWidth-40)/w,(innerHeight-(touch?270:240))/h)));
-  const b=$("board");b.style.setProperty("--s",s+"px");b.style.gridTemplateColumns=`repeat(${w},${s}px)`;
+  roomW=Math.max(200,wide?innerWidth-340:innerWidth-40);
+  roomH=Math.max(200,innerHeight-(wide?90:touch?270:240));
+  fit=Math.max(2,Math.floor(Math.min(wide?120:80,roomW/w,roomH/h)));
+  big=fit<22;
+  const b=$("board");size(big?cell:fit);
   $("win").hidden=!won;
   b.innerHTML=tiles(grid,boxes,p);
+  follow();
   $("info").textContent=`Moves: ${hist.length}   Pushes: ${pushes}`;
 }
 const SFX={place:new Audio("../Assets/Misc/sfx/place_3.mp3"),slide:new Audio("../Assets/Misc/sfx/sliding.mp3")};
 const POPS=["","-1","-2"].map(i=>new Audio(`../Assets/Misc/sfx/soft-pop${i}.mp3`));
 const WINS=[1,2,3].map(i=>new Audio(`../Assets/Misc/sfx/marimba-win-${i}.mp3`));
 for(const a of [SFX.slide,...POPS])a.preservesPitch=a.webkitPreservesPitch=false;
-function play(a){a.currentTime=0;a.play().catch(()=>{})}
+const opt={sound:true,steps:true,vol:1};
+try{Object.assign(opt,JSON.parse(localStorage.sokoOpt))}catch(e){}
+const saveOpt=()=>{try{localStorage.sokoOpt=JSON.stringify(opt)}catch(e){}};
+$("osound").checked=opt.sound;$("osteps").checked=opt.steps;$("ovol").value=opt.vol;
+$("osound").onchange=e=>{opt.sound=e.target.checked;saveOpt()};
+$("osteps").onchange=e=>{opt.steps=e.target.checked;saveOpt()};
+$("ovol").onchange=e=>{opt.vol=+e.target.value;saveOpt();play(TAP)};
+$("howb").onclick=$("ohow").onclick=()=>$("how").showModal();
+$("setb").onclick=$("gear").onclick=()=>$("opts").showModal();
+for(const b of document.querySelectorAll("[data-close]"))b.onclick=()=>b.closest("dialog").close();
+function play(a){if(!opt.sound||(!opt.steps&&POPS.includes(a)))return;a.volume=opt.vol;a.currentTime=0;a.play().catch(()=>{})}
 const TAP=new Audio("../Assets/Misc/sfx/tap-pop.mp3");
 addEventListener("click",e=>{if(e.target.closest("button:not([data-d]),li"))play(TAP)},true);
 function move(dx,dy){
@@ -297,7 +349,7 @@ $("undo").onclick=undo;$("reset").onclick=()=>load(n);$("next").onclick=next;
 document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>move(...b.dataset.d.split(",").map(Number)));
 const KEYS={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};
 addEventListener("keydown",e=>{
-  if(e.ctrlKey||e.metaKey)return;
+  if(e.ctrlKey||e.metaKey||document.querySelector("dialog[open]"))return;
   const k=e.key.toLowerCase();
   if(document.body.classList.contains("menu")){
     if(KEYS[k]&&KEYS[k][0]){e.preventDefault();slide(KEYS[k][0])}
@@ -308,14 +360,62 @@ addEventListener("keydown",e=>{
   else if(k=="r")load(n);
   else if(k=="enter"&&won){e.preventDefault();next()}
 });
-let st;
-$("board").onpointerdown=e=>st=[e.clientX,e.clientY];
-$("board").onpointerup=e=>{
-  if(!st)return;const x=e.clientX-st[0],y=e.clientY-st[1];st=null;
+const view=$("board"),fingers=new Map();
+let st,pinch;
+const gap=()=>{const[a,b]=[...fingers.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
+// resize the tiles while keeping the point under (x,y) in place
+function zoom(to,x,y){
+  const r=view.getBoundingClientRect(),dx=x-r.left,dy=y-r.top;
+  const cx=(view.scrollLeft+dx)/cell,cy=(view.scrollTop+dy)/cell;
+  cell=Math.round(Math.max(fit,Math.min(56,to)));size(cell);
+  view.scrollLeft=cx*cell-dx;view.scrollTop=cy*cell-dy;
+}
+view.onpointerdown=e=>{
+  view.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  st=fingers.size==1?[e.clientX,e.clientY]:null;
+  if(big&&fingers.size==2)pinch={d:gap().d,cell};
+};
+view.onpointermove=e=>{
+  const f=fingers.get(e.pointerId);if(!f||!big)return;
+  const x=e.clientX-f.x,y=e.clientY-f.y;f.x=e.clientX;f.y=e.clientY;
+  if(fingers.size==1){view.scrollLeft-=x;view.scrollTop-=y}
+  else if(pinch){const g=gap();zoom(pinch.cell*g.d/pinch.d,g.x,g.y)}
+};
+view.onpointerup=view.onpointercancel=e=>{
+  fingers.delete(e.pointerId);pinch=null;
+  if(!st||big||e.type!="pointerup"){st=null;return}
+  const x=e.clientX-st[0],y=e.clientY-st[1];st=null;
   if(Math.max(Math.abs(x),Math.abs(y))<20)return;
   Math.abs(x)>Math.abs(y)?move(Math.sign(x),0):move(0,Math.sign(y));
 };
+view.addEventListener("wheel",e=>{if(big){e.preventDefault();zoom(cell*(e.deltaY<0?1.15:.87),e.clientX,e.clientY)}},{passive:false});
 addEventListener("resize",draw);
+// every folder in Assets/Sokoban/textures is a theme
+const TEX="../Assets/Sokoban/textures/";
+function setSkin(id){
+  const u=f=>`url("${TEX}${encodeURIComponent(id)}/${f}.svg") center/100% no-repeat`;
+  $("skin").textContent=id?`.f,.t{background:${u("floor")}}.w{background:${u("wall")}}
+.c.t::before{inset:0;transform:none;border:0;box-shadow:none;background:${u("goal")}}
+.b::after{background:${u("crate")}}.t.b::after{background:${u("crate-done")}}.p::after{background:${u("player")}}`:"";
+}
+(async()=>{
+  let ids=["candy","ice","night"];
+  try{ids=JSON.parse(localStorage.sokoSkins)}catch(e){}
+  try{
+    const r=await fetch(LIST.replace(/levels$/,"textures"));
+    if(r.ok){ids=(await r.json()).filter(f=>f.type=="dir").map(f=>f.name);localStorage.sokoSkins=JSON.stringify(ids)}
+  }catch(e){}
+  for(const id of ids){
+    const img=new Image();
+    img.onload=()=>{
+      $("oskin").add(new Option(id[0].toUpperCase()+id.slice(1),id));
+      if(opt.skin==id){$("oskin").value=id;setSkin(id)}
+    };
+    img.src=TEX+encodeURIComponent(id)+"/wall.svg";
+  }
+})();
+$("oskin").onchange=e=>{opt.skin=e.target.value;saveOpt();setSkin(opt.skin)};
 showMenu();
 </script>
 </body>
