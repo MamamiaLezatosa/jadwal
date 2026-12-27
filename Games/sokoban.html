@@ -183,6 +183,9 @@ function draw(){
   b.innerHTML=grid.map((t,k)=>`<div class="c ${t}${boxes.has(k)?" b":""}${k==p?" p":""}"></div>`).join("");
   $("info").textContent=`Moves: ${hist.length}   Pushes: ${pushes}`;
 }
+const SFX={place:new Audio("../Assets/Misc/sfx/place_3.mp3"),slide:new Audio("../Assets/Misc/sfx/sliding.mp3")};
+const WINS=[1,2,3].map(i=>new Audio(`../Assets/Misc/sfx/marimba-win-${i}.mp3`));
+function play(a){a.currentTime=0;a.play().catch(()=>{})}
 function move(dx,dy){
   if(won)return;
   const d=dy*w+dx,t=p+d;
@@ -193,8 +196,10 @@ function move(dx,dy){
     boxes.delete(t);boxes.add(t+d);pushes++;
   }
   hist.push({p,d,push});p=t;draw();
+  if(push)play(grid[t+d]=="t"?SFX.place:SFX.slide);
   if([...boxes].every(k=>grid[k]=="t")){
     won=true;$("win").hidden=false;
+    play(WINS[Math.floor(Math.random()*WINS.length)]);
     $("msg").textContent=n<LEVELS.length-1?"Solved! Press Enter or Next level.":"You solved the last level!";
   }
 }
