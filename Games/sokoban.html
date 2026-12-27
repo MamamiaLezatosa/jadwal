@@ -60,7 +60,10 @@ header{flex-wrap:wrap}
 @media (max-width:899px), (pointer:coarse){
 body{justify-content:flex-start;gap:12px}
 header{justify-content:center}
-h1{width:100%;text-align:center}
+h1{display:none}
+.bar{order:1}
+#msg{order:2}
+#credit{order:3}
 header .dd{flex:1;min-width:0}
 header .dd>button{width:100%;min-width:0}
 #pd ul{left:0;right:auto}
@@ -177,7 +180,7 @@ function load(i){
 }
 function draw(){
   const wide=matchMedia("(min-width:900px) and (pointer:fine)").matches,touch=matchMedia("(pointer:coarse)").matches;
-  const s=Math.max(16,Math.floor(wide?Math.min(120,(innerWidth-340)/w,(innerHeight-90)/h):Math.min(80,(innerWidth-42)/w,(innerHeight-(touch?390:240))/h)));
+  const s=Math.max(16,Math.floor(wide?Math.min(120,(innerWidth-340)/w,(innerHeight-90)/h):Math.min(80,(innerWidth-40)/w,(innerHeight-(touch?270:240))/h)));
   const b=$("board");b.style.setProperty("--s",s+"px");b.style.gridTemplateColumns=`repeat(${w},${s}px)`;
   $("win").hidden=!won;
   b.innerHTML=grid.map((t,k)=>`<div class="c ${t}${boxes.has(k)?" b":""}${k==p?" p":""}"></div>`).join("");
