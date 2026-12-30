@@ -1370,6 +1370,57 @@ body {
     const reach = half + 2; // small pad, same spirit as the hazard touch-pad fix
     return dx * dx + dy * dy < reach * reach;
   }
+  // resolveSlopes only knows the diagonal face, from at most three sample
+  // points, so the ramp's pointed tips and its straight back edge had no
+  // collision and the ball could sink into them. This finds how far the ball's
+  // circle overlaps a ramp's edges at (x, y), floor or ceiling.
+  function slopeEdgeHit(x, y) {
+    const radius = ball.size / 2;
+    let best = null;
+    for (let row = Math.floor((y - radius) / TILE); row <= Math.floor((y + radius) / TILE); row++) {
+      for (let col = Math.floor((x - radius) / TILE); col <= Math.floor((x + radius) / TILE); col++) {
+        const def = slopeDefAt(col, row);
+        if (!def) continue;
+        // ceiling ramps are the same wedge upside down: flat side on top
+        const ceil = def.type === "slopeCeil";
+        const highRight = def.transform === (ceil ? "flipY" : "id");
+        const x0 = col * TILE, x1 = x0 + TILE, y0 = row * TILE, y1 = y0 + TILE;
+        const highX = highRight ? x1 : x0, lowX = highRight ? x0 : x1;
+        const baseY = ceil ? y0 : y1, farY = ceil ? y1 : y0;
+        // center inside the wedge: that is resolveSlopes' case
+        const surfaceY = y0 + slopeSurfaceFrac(def.transform, (x - x0) / TILE) * TILE;
+        if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && (ceil ? y <= surfaceY : y >= surfaceY)) continue;
+        const points = [[highX, farY], [highX, baseY], [lowX, baseY]]; // the three tips
+        // straight edges count only where nothing else is stuck onto them
+        const open = (c, r) => !slopeDefAt(c, r) && !isSolidTile(classifyTile(tileIdAt(c, r)));
+        if (open(col + (highRight ? 1 : -1), row) && y > y0 && y < y1) points.push([highX, y]);
+        if (open(col, row + (ceil ? -1 : 1)) && x > x0 && x < x1) points.push([x, baseY]);
+        // nearest point on the diagonal: a wide ball can still dig into it
+        const t = Math.max(0, Math.min(1, ((x - lowX) * (highX - lowX) + (y - baseY) * (farY - baseY)) / (2 * TILE * TILE)));
+        points.push([lowX + t * (highX - lowX), baseY + t * (farY - baseY)]);
+        for (const [px, py] of points) {
+          const dist = Math.hypot(x - px, y - py);
+          if (dist < 1e-4 || dist >= radius) continue;
+          if (!best || radius - dist > best.depth) best = { depth: radius - dist, nx: (x - px) / dist, ny: (y - py) / dist };
+        }
+      }
+    }
+    return best;
+  }
+  function slopeEdgeFix(gSign) {
+    if (cheat.enabled && cheat.noclip) return;
+    for (let i = 0; i < 3; i++) {
+      const hit = slopeEdgeHit(ball.x, ball.y);
+      if (!hit) return;
+      ball.x += hit.nx * hit.depth;
+      ball.y += hit.ny * hit.depth;
+      const into = ball.vx * hit.nx + ball.vy * hit.ny;
+      if (into < 0) { ball.vx -= into * hit.nx; ball.vy -= into * hit.ny; }
+      // sitting (almost) squarely on a tip counts as standing on it
+      if (hit.ny * gSign < -0.9 && ball.vy * gSign >= 0) { ball.vy = 0; ball.grounded = true; }
+    }
+  }
+
   function hasThinRectGround(gSign) {
     const half = ball.size / 2;
     const row = Math.floor((ball.y + gSign * (half + 1.5)) / TILE);
@@ -1989,7 +2040,7 @@ body {
       // same substep) — a flicker that made jump presses unreliable to
       // land. Treat those surfaces as supported too so grounded actually
       // stays put while genuinely resting on one.
-      const stillSupported = support || hasThinRectGround(gSign);
+      const stillSupported = support || hasThinRectGround(gSign) || (slopeEdgeHit(ball.x, ball.y + gSign * 1.5) || {}).ny * gSign < -0.9;
       // Bouncy ground auto-relaunches every frame jump is HELD (chain keeps
       // climbing); normal ground still needs a fresh press each time.
       if (ball.groundBouncy ? input.up : upJustPressedEdge) {
@@ -2106,6 +2157,7 @@ body {
     }
     circleTileCornerFix();
     resolveSlopes(gSign);
+    slopeEdgeFix(gSign);
     resolveHoopSolids(gSign);
     resolveThinSolids(gSign);
   }
